@@ -98,10 +98,13 @@ On the server (`$lib/server/auth`):
 const session = requireSession(event); // sign in first, then back here
 const session = requireScope(event, 'store.write'); // …and 403 without the scope
 const session = requireRole(event, 'support'); // …and 403 without the role
+const session = requireGlobalRole(event, 'staff'); // a global role (global_roles)
 hasScope(session, 'store.write');
 hasRole(session, 'support');
+hasGlobalRole(session, 'staff'); // never mixed with the application's roles
 scopesOf(session);
 rolesOf(session);
+globalRolesOf(session);
 tokenStatus(session); // seconds left, refreshes so far
 
 await storeApi<Order[]>(event, '/api/orders'); // as the user; refresh and retry built in
