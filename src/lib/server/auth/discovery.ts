@@ -1,45 +1,44 @@
+import * as client from 'openid-client';
 import * as jose from 'jose';
-import { ISSUER } from '$app/env/private';
-
-/** The identity server's endpoints, as its discovery document names them. */
-export type Discovery = {
-	issuer: string;
-	authorization_endpoint: string;
-	token_endpoint: string;
-	userinfo_endpoint: string;
-	end_session_endpoint: string;
-	revocation_endpoint: string;
-	jwks_uri: string;
-	pushed_authorization_request_endpoint?: string;
-	require_pushed_authorization_requests?: boolean;
-	authorization_response_iss_parameter_supported?: boolean;
-};
+import { CLIENT_ID, CLIENT_SECRET, ISSUER } from '$app/env/private';
 
 /** What this app accepts a signature from; never `none` or a shared secret. */
 export const SIGNING_ALGORITHMS = ['RS256', 'PS256', 'ES256'];
 
-let discovery: Promise<Discovery> | undefined;
-let keys: ReturnType<typeof jose.createRemoteJWKSet> | undefined;
-
-/** The discovery document, fetched once, refused unless it names the issuer we trust. */
-export function getDiscovery(): Promise<Discovery> {
-	discovery ??= (async () => {
-		const response = await fetch(`${ISSUER}/.well-known/openid-configuration`);
-		if (!response.ok) throw new Error(`discovery failed: ${response.status}`);
-		const document = (await response.json()) as Discovery;
-		if (document.issuer !== ISSUER) {
-			throw new Error(`discovery names issuer ${document.issuer}, expected ${ISSUER}`);
-		}
-		return document;
-	})().catch((error: unknown) => {
-		discovery = undefined; // try again on the next request
-		throw error;
-	});
-	return discovery;
+/** Plain http only for an identity server on this machine: anywhere else, tokens need TLS. */
+function isLoopback(url: URL) {
+	return ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
 }
 
-/** The issuer's signing keys; jose refetches them when a token names a key it has not seen. */
+let config: Promise<client.Configuration> | undefined;
+let keys: ReturnType<typeof jose.createRemoteJWKSet> | undefined;
+
+/**
+ * The identity server as openid-client knows it: its discovery document (whose issuer must be
+ * ISSUER), this client's id, and client_secret_basic. ID tokens have their signatures checked
+ * too, not only trusted for arriving over TLS.
+ */
+export function getConfig(): Promise<client.Configuration> {
+	config ??= (async () => {
+		const issuer = new URL(ISSUER);
+		if (issuer.protocol !== 'https:' && !isLoopback(issuer)) {
+			throw new Error(`ISSUER must be https unless it is on this machine: ${ISSUER}`);
+		}
+		return client.discovery(issuer, CLIENT_ID, undefined, client.ClientSecretBasic(CLIENT_SECRET), {
+			execute: [
+				client.enableNonRepudiationChecks,
+				...(issuer.protocol === 'http:' ? [client.allowInsecureRequests] : [])
+			]
+		});
+	})().catch((error: unknown) => {
+		config = undefined; // try again on the next request
+		throw error;
+	});
+	return config;
+}
+
+/** The issuer's signing keys, for the logout tokens openid-client does not handle. */
 export async function signingKeys() {
-	keys ??= jose.createRemoteJWKSet(new URL((await getDiscovery()).jwks_uri));
+	keys ??= jose.createRemoteJWKSet(new URL((await getConfig()).serverMetadata().jwks_uri!));
 	return keys;
 }

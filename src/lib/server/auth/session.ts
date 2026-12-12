@@ -3,7 +3,7 @@ import type { Cookies } from '@sveltejs/kit';
 import type { LoginTransaction } from './authorize.ts';
 import { OAuthError, refreshTokens, type TokenSet } from './client.ts';
 import { SESSION_COOKIE, cookieOptions } from './cookies.ts';
-import { verifyIdToken, type IdClaims } from './tokens.ts';
+import type { IdClaims } from './tokens.ts';
 
 /**
  * Server-side sessions (the BFF pattern): the browser holds only a random cookie; the tokens
@@ -110,10 +110,9 @@ export async function accessToken(session: Session, force = false): Promise<stri
 
 async function refresh(session: Session) {
 	try {
-		const tokens = await refreshTokens(session.refreshToken!);
-		if (tokens.id_token) {
-			// No nonce on a refreshed ID token; it must still be the same person.
-			const claims = await verifyIdToken(tokens.id_token);
+		const { tokens, claims } = await refreshTokens(session.refreshToken!);
+		if (claims) {
+			// openid-client checked the new ID token; it must still be the same person.
 			if (claims.sub !== session.user.sub)
 				throw new Error('the refreshed ID token is for someone else');
 			session.user = { ...claims, sid: claims.sid ?? session.user.sid };

@@ -15,7 +15,7 @@ export const load: PageServerLoad = async (event) => {
 	const [profile, info, apiView] = await Promise.all([
 		storeApi<StoreProfile>(event, '/api/profile'),
 		accessToken(session)
-			.then(userinfo)
+			.then((token) => userinfo(token, session.user.sub!))
 			.catch((e: unknown) => ({ error: e instanceof Error ? e.message : String(e) })),
 		storeApi<{ headers: Record<string, unknown>; claims: Record<string, unknown> }>(
 			event,

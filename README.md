@@ -7,6 +7,11 @@ HttpOnly session cookie.
 
 Its API is [spring-boot-auth-integration](https://github.com/a1i6ek/spring-boot-auth-integration).
 
+The protocol is [`openid-client`](https://github.com/panva/openid-client) (OpenID Certified,
+built on `oauth4webapi`); back-channel logout tokens, which it leaves to the application, are
+checked with [`jose`](https://github.com/panva/jose) by the same author. This app's own code is
+what a library cannot decide: where sessions live, which cookies, where to return.
+
 ```text
 Browser ──cookie──▶ this app (5180) ──Bearer at+jwt──▶ store API (8081)
                       │  authorize + PKCE, code, refresh, revoke, userinfo, logout
@@ -22,11 +27,12 @@ src/
   env.ts                        every setting, typed (see .env.example)
   lib/types.ts                  what the store API answers; safe for components
   lib/server/auth/
-    discovery.ts                discovery document, signing keys, allowed algorithms
-    client.ts                   client_secret_basic; code exchange, refresh, revoke, userinfo, logout URL
+    discovery.ts                openid-client's Configuration: discovery, client_secret_basic,
+                                ID-token signatures checked; plain http only on loopback
+    client.ts                   code exchange, refresh, revoke, userinfo, logout URL (openid-client)
     authorize.ts                the authorize request (PKCE S256, state, nonce, resource; PAR when asked)
                                 and the sign-in waiting for its callback
-    tokens.ts                   ID token and back-channel logout token checks
+    tokens.ts                   back-channel logout token checks (jose)
     session.ts                  server-side sessions; refresh, one at a time per session
     guards.ts                   requireSession, requireAdmin, isAdmin, signInAgain
     cookies.ts                  cookie names and options (HttpOnly, SameSite=Lax, Secure outside dev)
@@ -47,10 +53,11 @@ scripts, and nothing else runs.
 ## What it checks
 
 - **Sign-in**: authorization code flow with PKCE S256, `state` (bound to the browser by a
-  cookie, single use, ten minutes), `nonce` and `resource`. RFC 9207 `iss` on the callback.
+  cookie, single use, ten minutes), `nonce` and `resource`. openid-client checks the callback:
+  `state`, RFC 9207 `iss`, an error answer, then the ID token.
   PAR (RFC 9126) with `USE_PAR=true`, or whenever the provider requires it.
-- **ID token**: signature against the JWKS (RS256, PS256 or ES256 only), `iss`, `aud`, `exp`,
-  `nonce`, `azp`. A refreshed ID token must name the same `sub`.
+- **ID token**: signature against the JWKS (`enableNonRepudiationChecks`), `iss`, `aud`, `exp`,
+  `nonce`, `azp`. A refreshed ID token must name the same `sub`; userinfo must too.
 - **Refresh**: rotated tokens, one refresh in flight per session; `invalid_grant` ends the
   session and asks the person to sign in again.
 - **Back-channel logout**: `typ: logout+jwt`, the logout event, no `nonce`, a `sid` or `sub`, a

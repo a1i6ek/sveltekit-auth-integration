@@ -38,6 +38,7 @@
 		"vitest": "^5.1.2"
 	},
 	"dependencies": {
-		"jose": "^6.3.1"
+		"jose": "^6.3.1",
+		"openid-client": "^6.9.1"
 	}
 }

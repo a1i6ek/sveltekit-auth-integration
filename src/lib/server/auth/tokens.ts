@@ -20,26 +20,15 @@ export type IdClaims = jose.JWTPayload & {
 	azp?: string;
 };
 
-/** OpenID Connect Core §3.1.3.7: signature, iss, aud, exp, azp, and the nonce we sent. */
-export async function verifyIdToken(idToken: string, nonce?: string): Promise<IdClaims> {
-	const { payload } = await jose.jwtVerify<IdClaims>(idToken, await signingKeys(), {
-		issuer: ISSUER,
-		audience: CLIENT_ID,
-		algorithms: SIGNING_ALGORITHMS,
-		clockTolerance: 60
-	});
-	if (nonce !== undefined && payload.nonce !== nonce) throw new Error('the ID token nonce differs');
-	if (Array.isArray(payload.aud) && payload.aud.length > 1 && payload.azp !== CLIENT_ID) {
-		throw new Error('the ID token azp is not this client');
-	}
-	return payload;
-}
-
 const BACKCHANNEL_EVENT = 'http://schemas.openid.net/event/backchannel-logout';
 const LOGOUT_TOKEN_MEMORY = 15 * 60_000;
 const seenLogoutTokens = new Map<string, number>();
 
-/** OpenID Connect Back-Channel Logout §2.6. Answers the session (sid) or user (sub) it ends. */
+/**
+ * OpenID Connect Back-Channel Logout §2.6, which openid-client leaves to the application (jose,
+ * by the same author).
+ * Answers the session (sid) or user (sub) it ends.
+ */
 export async function verifyLogoutToken(token: string) {
 	const { payload } = await jose.jwtVerify<IdClaims & { events?: Record<string, unknown> }>(
 		token,

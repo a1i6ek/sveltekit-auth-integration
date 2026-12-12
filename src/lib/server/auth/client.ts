@@ -1,17 +1,18 @@
-import { APP_URL, CLIENT_ID, CLIENT_SECRET } from '$app/env/private';
-import { getDiscovery } from './discovery.ts';
+import * as client from 'openid-client';
+import { APP_URL, STORE_API_RESOURCE } from '$app/env/private';
+import { getConfig } from './discovery.ts';
+import type { IdClaims } from './tokens.ts';
 
 /** The token endpoint's answer (RFC 6749 §5.1). */
 export type TokenSet = {
 	access_token: string;
-	token_type: string;
 	expires_in: number;
 	scope?: string;
 	id_token?: string;
 	refresh_token?: string;
 };
 
-/** An error the identity server answered with (RFC 6749 §5.2). */
+/** An error the identity server answered with (RFC 6749 §5.2), however it arrived. */
 export class OAuthError extends Error {
 	constructor(
 		readonly status: number,
@@ -24,82 +25,83 @@ export class OAuthError extends Error {
 
 export const callbackUrl = `${APP_URL}/auth/callback`;
 
-const str = (value: unknown, fallback: string) => (typeof value === 'string' ? value : fallback);
-
-/** client_secret_basic: each part form-encoded before joining (RFC 6749 §2.3.1). */
-function clientAuthorization() {
-	const pair = `${encodeURIComponent(CLIENT_ID)}:${encodeURIComponent(CLIENT_SECRET)}`;
-	return `Basic ${Buffer.from(pair).toString('base64')}`;
-}
-
-/** Posts a form to the identity server as this client; no Origin, as a server sends. */
-export async function post(endpoint: string, params: Record<string, string>) {
-	const response = await fetch(endpoint, {
-		method: 'POST',
-		headers: {
-			authorization: clientAuthorization(),
-			'content-type': 'application/x-www-form-urlencoded',
-			accept: 'application/json'
-		},
-		body: new URLSearchParams(params)
-	});
-	const text = await response.text();
-	const body = (text ? JSON.parse(text) : {}) as Record<string, unknown>;
-	if (!response.ok) {
-		throw new OAuthError(
-			response.status,
-			str(body.error, 'server_error'),
-			str(body.error_description, '')
-		);
+/** openid-client's errors as one shape; anything else (a network failure) is thrown on. */
+async function oauth<T>(call: Promise<T>): Promise<T> {
+	try {
+		return await call;
+	} catch (e) {
+		if (e instanceof client.ResponseBodyError) {
+			throw new OAuthError(e.status, e.error, e.error_description ?? '');
+		}
+		if (e instanceof client.AuthorizationResponseError) {
+			throw new OAuthError(400, e.error, e.error_description ?? '');
+		}
+		throw e;
 	}
-	return body;
 }
 
-export async function exchangeCode(code: string, verifier: string): Promise<TokenSet> {
-	const config = await getDiscovery();
-	return (await post(config.token_endpoint, {
-		grant_type: 'authorization_code',
-		code,
-		redirect_uri: callbackUrl,
-		code_verifier: verifier
-	})) as TokenSet;
+function tokenSet(response: client.TokenEndpointResponse): TokenSet {
+	return {
+		access_token: response.access_token,
+		expires_in: response.expires_in ?? 300,
+		scope: response.scope,
+		id_token: response.id_token,
+		refresh_token: response.refresh_token
+	};
 }
 
-export async function refreshTokens(refreshToken: string): Promise<TokenSet> {
-	const config = await getDiscovery();
-	return (await post(config.token_endpoint, {
-		grant_type: 'refresh_token',
-		refresh_token: refreshToken
-	})) as TokenSet;
+/**
+ * The callback: openid-client checks the state, the RFC 9207 `iss`, any error the server sent,
+ * then exchanges the code with the PKCE verifier and checks the ID token (signature, iss, aud,
+ * exp, nonce, azp).
+ */
+export async function exchangeCode(
+	callback: URL,
+	checks: { state: string; nonce: string; verifier: string }
+): Promise<{ tokens: TokenSet; claims: IdClaims }> {
+	const config = await getConfig();
+	// The registered redirect URI, whatever address the request reached us on.
+	const current = new URL(callbackUrl);
+	current.search = callback.search;
+
+	const response = await oauth(
+		client.authorizationCodeGrant(
+			config,
+			current,
+			{
+				pkceCodeVerifier: checks.verifier,
+				expectedState: checks.state,
+				expectedNonce: checks.nonce,
+				idTokenExpected: true
+			},
+			{ resource: STORE_API_RESOURCE }
+		)
+	);
+	return { tokens: tokenSet(response), claims: response.claims() as IdClaims };
+}
+
+/** A refresh; the new ID token, if any, is checked by openid-client, and its claims returned. */
+export async function refreshTokens(refreshToken: string) {
+	const response = await oauth(client.refreshTokenGrant(await getConfig(), refreshToken));
+	return { tokens: tokenSet(response), claims: response.claims() as IdClaims | undefined };
 }
 
 export async function revoke(token: string, hint: 'refresh_token' | 'access_token') {
-	const config = await getDiscovery();
-	await post(config.revocation_endpoint, { token, token_type_hint: hint });
+	await oauth(client.tokenRevocation(await getConfig(), token, { token_type_hint: hint }));
 }
 
-export async function userinfo(accessToken: string): Promise<Record<string, unknown>> {
-	const config = await getDiscovery();
-	const response = await fetch(config.userinfo_endpoint, {
-		headers: { authorization: `Bearer ${accessToken}`, accept: 'application/json' }
-	});
-	const body = (await response.json().catch(() => ({}))) as Record<string, unknown>;
-	if (!response.ok) {
-		throw new OAuthError(
-			response.status,
-			str(body.error, 'userinfo_failed'),
-			str(body.error_description, response.headers.get('www-authenticate') ?? '')
-		);
-	}
-	return body;
+/** Userinfo, refused unless it is about `subject` (OpenID Connect Core §5.3.2). */
+export async function userinfo(accessToken: string, subject: string) {
+	return oauth(client.fetchUserInfo(await getConfig(), accessToken, subject));
 }
 
 /** RP-initiated logout: where to send the browser to end the identity server's session too. */
 export async function endSessionUrl(idToken: string | undefined) {
-	const config = await getDiscovery();
-	const url = new URL(config.end_session_endpoint);
-	if (idToken) url.searchParams.set('id_token_hint', idToken);
-	url.searchParams.set('client_id', CLIENT_ID);
-	url.searchParams.set('post_logout_redirect_uri', `${APP_URL}/`);
-	return url.toString();
+	const config = await getConfig();
+	return client
+		.buildEndSessionUrl(config, {
+			...(idToken && { id_token_hint: idToken }),
+			post_logout_redirect_uri: `${APP_URL}/`
+		})
+		.toString();
 }
