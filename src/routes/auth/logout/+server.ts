@@ -7,7 +7,7 @@ import type { RequestHandler } from './$types';
 /** Ends this app's session, revokes the refresh token, then signs out at the identity server. */
 export const POST: RequestHandler = async ({ locals, cookies }) => {
 	const session = locals.session;
-	destroySession(cookies, session);
+	await destroySession(cookies, session);
 	if (!session) redirect(303, '/');
 
 	if (session.refreshToken) {

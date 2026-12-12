@@ -24,12 +24,23 @@ export function getConfig(): Promise<client.Configuration> {
 		if (issuer.protocol !== 'https:' && !isLoopback(issuer)) {
 			throw new Error(`ISSUER must be https unless it is on this machine: ${ISSUER}`);
 		}
-		return client.discovery(issuer, CLIENT_ID, undefined, client.ClientSecretBasic(CLIENT_SECRET), {
-			execute: [
-				client.enableNonRepudiationChecks,
-				...(issuer.protocol === 'http:' ? [client.allowInsecureRequests] : [])
-			]
-		});
+		const found = await client.discovery(
+			issuer,
+			CLIENT_ID,
+			undefined,
+			client.ClientSecretBasic(CLIENT_SECRET),
+			{
+				execute: [
+					client.enableNonRepudiationChecks,
+					...(issuer.protocol === 'http:' ? [client.allowInsecureRequests] : [])
+				]
+			}
+		);
+		// This app sends its requests in the authorize URL: say so plainly rather than fail later.
+		if (found.serverMetadata().require_pushed_authorization_requests) {
+			throw new Error('the identity server requires pushed authorization requests (PAR)');
+		}
+		return found;
 	})().catch((error: unknown) => {
 		config = undefined; // try again on the next request
 		throw error;

@@ -37,9 +37,14 @@ export const variables = defineEnvVars({
 		description: 'The application role that may manage the catalogue',
 		schema: optional('store-admin')
 	},
-	USE_PAR: {
+	REDIS_URL: {
 		description:
-			'"true" to push the authorization request first (PAR, RFC 9126); otherwise every parameter goes in the authorize URL. A server that requires PAR gets it either way.',
-		schema: (value) => value === 'true'
+			'Where sessions live, shared by every instance (redis://…). Unset: in this process, lost on restart',
+		schema: optional('')
+	},
+	SESSION_SECRET: {
+		description:
+			'At least 32 characters; seals sessions at rest (AES-256-GCM). Required in production',
+		schema: optional('')
 	}
 });

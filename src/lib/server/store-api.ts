@@ -45,13 +45,13 @@ export async function storeApi<T>(
 			response = await send(await accessToken(session, true));
 		}
 	} catch (e) {
-		if (e instanceof SessionExpired) signInAgain(event, session, e.message);
+		if (e instanceof SessionExpired) await signInAgain(event, session, e.message);
 		if (e instanceof TypeError) error(502, `The store API (${STORE_API_URL}) is not reachable`);
 		throw e;
 	}
 
 	if (response.status === 401 && session) {
-		signInAgain(event, session, 'the store API refused the token');
+		await signInAgain(event, session, 'the store API refused the token');
 	}
 	if (!response.ok) {
 		const body = (await response.json().catch(() => ({}))) as { detail?: string; title?: string };

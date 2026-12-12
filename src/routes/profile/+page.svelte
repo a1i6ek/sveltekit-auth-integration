@@ -91,12 +91,6 @@
 <section class="card">
 	<h2>Tokens <span class="muted small">(for testing the identity server)</span></h2>
 	<dl>
-		<dt>Sign-in request</dt>
-		<dd>
-			{data.tokens.signInMethod === 'par'
-				? 'pushed first (PAR): the browser carried only a request_uri'
-				: 'in the authorize URL (no PAR)'}
-		</dd>
 		<dt>Scope granted</dt>
 		<dd><code>{data.tokens.scope}</code></dd>
 		<dt>Access token</dt>
@@ -115,7 +109,7 @@
 		<dd>
 			since {formatDate(data.tokens.createdAt)}{#if data.tokens.refreshedAt}, last refresh {formatDate(
 					data.tokens.refreshedAt
-				)}{/if} · {data.tokens.liveSessions} live in this app
+				)}{/if} · {data.tokens.yourSessions} of yours in this app
 		</dd>
 	</dl>
 	<form method="POST" action="?/refresh" use:enhance>

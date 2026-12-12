@@ -30,10 +30,11 @@ src/
     discovery.ts                openid-client's Configuration: discovery, client_secret_basic,
                                 ID-token signatures checked; plain http only on loopback
     client.ts                   code exchange, refresh, revoke, userinfo, logout URL (openid-client)
-    authorize.ts                the authorize request (PKCE S256, state, nonce, resource; PAR when asked)
+    authorize.ts                the authorize request (PKCE S256, state, nonce, resource)
                                 and the sign-in waiting for its callback
     tokens.ts                   back-channel logout token checks (jose)
     session.ts                  server-side sessions; refresh, one at a time per session
+    logout-token.ts             back-channel logout token rules, pure and tested
     guards.ts                   requireSession, requireAdmin, isAdmin, signInAgain
     cookies.ts                  cookie names and options (HttpOnly, SameSite=Lax, Secure outside dev)
     return-to.ts                only paths on this site are returned to after sign-in
@@ -55,7 +56,7 @@ scripts, and nothing else runs.
 - **Sign-in**: authorization code flow with PKCE S256, `state` (bound to the browser by a
   cookie, single use, ten minutes), `nonce` and `resource`. openid-client checks the callback:
   `state`, RFC 9207 `iss`, an error answer, then the ID token.
-  PAR (RFC 9126) with `USE_PAR=true`, or whenever the provider requires it.
+  Every parameter goes in the authorize URL; a server that requires PAR is refused at start-up.
 - **ID token**: signature against the JWKS (`enableNonRepudiationChecks`), `iss`, `aud`, `exp`,
   `nonce`, `azp`. A refreshed ID token must name the same `sub`; userinfo must too.
 - **Refresh**: rotated tokens, one refresh in flight per session; `invalid_grant` ends the
@@ -87,11 +88,46 @@ bun run dev                  # http://localhost:5180
 | `bun run lint`  | Prettier and ESLint  |
 | `bun run test`  | unit tests (Vitest)  |
 
-Sessions live in memory: restarting signs everyone out.
+Without `REDIS_URL`, sessions live in this process: restarting signs everyone out.
+
+## Tests
+
+`bun run test` covers what the security rests on:
+
+| Spec                   | Proves                                                                                                                                                                                                          |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `authorize.spec.ts`    | the authorize URL (PKCE S256, state, nonce, resource, no PAR); a sign-in comes back once, only to its browser                                                                                                   |
+| `session.spec.ts`      | the cookie is random and HttpOnly; tokens are sealed at rest; back-channel ends by sid and by sub; one refresh for concurrent requests; a refused refresh, a changed `sub` or no refresh token ends the session |
+| `logout-token.spec.ts` | a logout token is refused when signed by another key, unsigned, of another `typ`, for another client, without the event, with a nonce, without sid and sub or jti, or too old                                   |
+| `seal.spec.ts`         | sealed values open only under their key and storage key, untampered                                                                                                                                             |
+| `memory.spec.ts`       | expiry, add-once, take-once, indexes                                                                                                                                                                            |
+| `return-to.spec.ts`    | only paths on this site are returned to                                                                                                                                                                         |
+
+## Production
+
+```sh
+bun run build
+NODE_ENV=production PORT=3000 ORIGIN=https://shop.example.com \
+  ISSUER=https://id.example.com CLIENT_ID=… CLIENT_SECRET=… \
+  STORE_API_URL=https://api.example.com STORE_API_RESOURCE=https://api.example.com \
+  REDIS_URL=redis://… SESSION_SECRET="$(openssl rand -base64 48)" \
+  node server.js
+```
+
+- **`server.js`** runs the build (adapter-node). SvelteKit refuses cross-site form posts before
+  any hook runs, and the identity server's back-channel logout is one, with no `Origin`. For that
+  one path, which reads no cookie and trusts only the signed logout token, a request with no
+  `Origin` is given the app's own. Browsers always send `Origin` on a cross-site post, so they
+  still meet the check there.
+- **Redis** (`REDIS_URL`) holds sessions, sign-ins waiting for their callback and seen logout
+  tokens, so instances share them and a restart keeps them. Values are sealed with AES-256-GCM
+  under `SESSION_SECRET`, each bound to its key.
+- **`SESSION_SECRET`** is required outside development.
+- **Cookies** are `__Host-` prefixed, `Secure`, `HttpOnly`, `SameSite=Lax`.
+- **The issuer** must be `https` unless it is on this machine.
+- Serve it over https behind a proxy that passes the client's address; `ORIGIN` is the address
+  people use.
 
 ## Known limits
 
-- **Back-channel logout in a production build**: SvelteKit refuses form posts without a matching
-  `Origin`, and a server-to-server post has none. `vite dev` does not check. In production, route
-  that path around SvelteKit (a proxy rule or a small separate listener).
 - `client_secret_basic` for simplicity; `private_key_jwt` is stronger for a web client.

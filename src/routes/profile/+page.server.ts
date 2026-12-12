@@ -2,7 +2,7 @@ import { fail } from '@sveltejs/kit';
 import { ISSUER } from '$app/env/private';
 import { OAuthError, userinfo } from '#lib/server/auth/client.ts';
 import { requireSession } from '#lib/server/auth/guards.ts';
-import { accessToken, sessionCount, SessionExpired } from '#lib/server/auth/session.ts';
+import { accessToken, sessionsOf, SessionExpired } from '#lib/server/auth/session.ts';
 import { decodeHeader, decodeJwt } from '#lib/server/auth/tokens.ts';
 import { failed, orFail, storeApi } from '#lib/server/store-api.ts';
 import type { ShippingAddress, StoreProfile } from '#lib/types.ts';
@@ -36,10 +36,9 @@ export const load: PageServerLoad = async (event) => {
 			hasRefreshToken: !!session.refreshToken,
 			idClaims: session.idToken ? decodeJwt(session.idToken) : null,
 			createdAt: session.createdAt,
-			signInMethod: session.signInMethod,
 			refreshedAt: session.refreshedAt ?? null,
 			refreshCount: session.refreshCount,
-			liveSessions: sessionCount()
+			yourSessions: await sessionsOf(session.user.sub!)
 		},
 		apiView
 	};

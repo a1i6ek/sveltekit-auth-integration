@@ -21,7 +21,7 @@ export const POST: RequestHandler = async ({ request }) => {
 
 	try {
 		const target = await verifyLogoutToken(token);
-		const ended = destroySessionsFor(target);
+		const ended = await destroySessionsFor(target);
 		console.info(
 			`[backchannel-logout] sid=${target.sid ?? '-'} sub=${target.sub ?? '-'} ended=${ended}${target.replay ? ' (repeat)' : ''}`
 		);

@@ -16,6 +16,6 @@ export const GET: RequestHandler = async ({ url, cookies }) => {
 			error(502, `The identity server refused to start a sign-in: ${e.message}`);
 		throw e;
 	});
-	saveLogin(cookies, transaction);
+	await saveLogin(cookies, transaction);
 	redirect(303, target, { external: [new URL(ISSUER).origin] });
 };

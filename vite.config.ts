@@ -1,8 +1,12 @@
-import adapter from '@sveltejs/adapter-auto';
+import adapter from '@sveltejs/adapter-node';
 import { sveltekit } from '@sveltejs/kit/vite';
-import { defineConfig } from 'vite';
+import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
+	test: {
+		// What $app/env/private requires; the tests never reach a real identity server.
+		env: { CLIENT_ID: 'test-client', CLIENT_SECRET: 'test-secret', ISSUER: 'https://id.test' }
+	},
 	// 5173-5175 are the identity server's apps.
 	server: { port: 5180, strictPort: true, host: 'localhost' },
 	preview: { port: 5180, strictPort: true },
@@ -14,9 +18,7 @@ export default defineConfig({
 					filename.split(/[/\\]/).includes('node_modules') ? undefined : true
 			},
 
-			// adapter-auto only supports some environments, see https://svelte.dev/docs/kit/adapter-auto for a list.
-			// If your environment is not supported, or you settled on a specific environment, switch out the adapter.
-			// See https://svelte.dev/docs/kit/adapters for more information about adapters.
+			// A Node server (build/), run by server.js: see README.md, Deploy.
 			adapter: adapter(),
 
 			// SvelteKit adds hashes for its own inline scripts, so nothing else may run. No

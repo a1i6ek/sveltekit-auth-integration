@@ -26,8 +26,12 @@ export function requireAdmin(event: Pick<RequestEvent, 'locals' | 'url'>): Sessi
 }
 
 /** Ends the session and sends the browser to sign in again, saying why. */
-export function signInAgain(event: Event, session: Session | null, reason: string): never {
-	destroySession(event.cookies, session);
+export async function signInAgain(
+	event: Event,
+	session: Session | null,
+	reason: string
+): Promise<never> {
+	await destroySession(event.cookies, session);
 	redirect(303, loginPath(here(event), reason));
 }
 
