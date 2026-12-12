@@ -84,3 +84,33 @@ export async function orFail<T>(call: Promise<T>): Promise<T | StoreFailure> {
 export function failed<T>(result: T | StoreFailure): result is StoreFailure {
 	return isActionFailure(result);
 }
+
+/** The store API's answer as a value, never thrown: for pages that show refusals as they are. */
+export type StoreApiResult<T> =
+	| { ok: true; status: number; data: T }
+	| { ok: false; status: number; message: string; wwwAuthenticate: string | null };
+
+/**
+ * Like `storeApi`, but a refusal is returned rather than thrown. A session the identity server
+ * no longer honours still sends the browser to sign in again.
+ */
+export async function storeApiResult<T>(
+	event: Pick<RequestEvent, 'locals' | 'cookies' | 'url'>,
+	path: string,
+	init: { method?: string; body?: unknown; anonymous?: boolean } = {}
+): Promise<StoreApiResult<T>> {
+	try {
+		const data = await storeApi<T>(event, path, init);
+		return { ok: true, status: 200, data };
+	} catch (e) {
+		if (e instanceof StoreApiError) {
+			return {
+				ok: false,
+				status: e.status,
+				message: e.message,
+				wwwAuthenticate: e.wwwAuthenticate
+			};
+		}
+		throw e;
+	}
+}

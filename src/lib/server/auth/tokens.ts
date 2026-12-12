@@ -6,6 +6,8 @@ import { checkLogoutToken } from './logout-token.ts';
 
 /** The ID token's claims this app reads; openid-client has checked them. */
 export type IdClaims = jose.JWTPayload & {
+	/** Always present: openid-client refuses an ID token without it. */
+	sub: string;
 	sid?: string;
 	name?: string;
 	given_name?: string;

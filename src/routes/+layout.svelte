@@ -24,6 +24,7 @@
 			<a href={resolve('/likes')} class:active={active('/likes')}>Likes</a>
 			<a href={resolve('/orders')} class:active={active('/orders')}>Orders</a>
 			<a href={resolve('/profile')} class:active={active('/profile')}>Profile</a>
+			<a href={resolve('/playground')} class:active={active('/playground')}>Playground</a>
 			{#if data.user.isAdmin}
 				<a href={resolve('/admin')} class:active={active('/admin')}>Manage</a>
 			{/if}

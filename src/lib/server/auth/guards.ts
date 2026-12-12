@@ -1,5 +1,6 @@
 import { error, redirect, type RequestEvent } from '@sveltejs/kit';
 import { ADMIN_ROLE } from '$app/env/private';
+import { hasRole, hasScope } from './access.ts';
 import { loginPath } from './return-to.ts';
 import { destroySession, type Session } from './session.ts';
 import { decodeJwt } from './tokens.ts';
@@ -25,6 +26,26 @@ export function requireAdmin(event: Pick<RequestEvent, 'locals' | 'url'>): Sessi
 	return session;
 }
 
+/** The session if its token has every scope: sign in first without a session, 403 without the scope. */
+export function requireScope(
+	event: Pick<RequestEvent, 'locals' | 'url'>,
+	...scopes: string[]
+): Session {
+	const session = requireSession(event);
+	if (!hasScope(session, ...scopes)) error(403, `This needs the ${scopes.join(' and ')} scope.`);
+	return session;
+}
+
+/** The session if it holds one of the roles: sign in first without a session, 403 without the role. */
+export function requireRole(
+	event: Pick<RequestEvent, 'locals' | 'url'>,
+	...roles: string[]
+): Session {
+	const session = requireSession(event);
+	if (!hasRole(session, ...roles)) error(403, `This needs the ${roles.join(' or ')} role.`);
+	return session;
+}
+
 /** Ends the session and sends the browser to sign in again, saying why. */
 export async function signInAgain(
 	event: Event,
@@ -44,7 +65,5 @@ export function accessClaims(session: Session) {
 }
 
 export function isAdmin(session: Session | null) {
-	if (!session) return false;
-	const roles = accessClaims(session).roles ?? session.user.roles ?? [];
-	return roles.includes(ADMIN_ROLE);
+	return hasRole(session, ADMIN_ROLE);
 }

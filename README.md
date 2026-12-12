@@ -90,12 +90,48 @@ bun run dev                  # http://localhost:5180
 
 Without `REDIS_URL`, sessions live in this process: restarting signs everyone out.
 
+## Helpers
+
+On the server (`$lib/server/auth`):
+
+```ts
+const session = requireSession(event); // sign in first, then back here
+const session = requireScope(event, 'store.write'); // …and 403 without the scope
+const session = requireRole(event, 'support'); // …and 403 without the role
+hasScope(session, 'store.write');
+hasRole(session, 'support');
+scopesOf(session);
+rolesOf(session);
+tokenStatus(session); // seconds left, refreshes so far
+
+await storeApi<Order[]>(event, '/api/orders'); // as the user; refresh and retry built in
+await storeApiResult(event, '/api/examples/admin'); // the same, a refusal returned not thrown
+```
+
+In components (`$lib/auth.ts`, browser-safe; the user is `data.user` from the root layout):
+
+```svelte
+{#if can(data.user, { scope: 'store.write', role: 'store-admin' })}…{/if}
+<a href={loginHref(page.url)}>Sign in</a>
+{displayName(claims)}
+{initials(data.user.name)}
+{timeLeft(seconds)}
+```
+
+Hiding a button is a courtesy; the server checks, and the store API checks the token.
+
+**Playground** (`/playground`) calls each of the store API's example routes as you and shows the
+answers: status, body, `WWW-Authenticate`. Change your scopes or roles in the admin panel and sign
+in again to see them change.
+
 ## Tests
 
 `bun run test` covers what the security rests on:
 
 | Spec                   | Proves                                                                                                                                                                                                          |
 | ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `access.spec.ts`       | scopes and roles from the token or its fallbacks; requireScope and requireRole answer 403 or send to sign in                                                                                                    |
+| `auth.spec.ts`         | displayName, initials, can, loginHref, timeLeft                                                                                                                                                                 |
 | `authorize.spec.ts`    | the authorize URL (PKCE S256, state, nonce, resource, no PAR); a sign-in comes back once, only to its browser                                                                                                   |
 | `session.spec.ts`      | the cookie is random and HttpOnly; tokens are sealed at rest; back-channel ends by sid and by sub; one refresh for concurrent requests; a refused refresh, a changed `sub` or no refresh token ends the session |
 | `logout-token.spec.ts` | a logout token is refused when signed by another key, unsigned, of another `typ`, for another client, without the event, with a nonce, without sid and sub or jti, or too old                                   |
@@ -104,6 +140,9 @@ Without `REDIS_URL`, sessions live in this process: restarting signs everyone ou
 | `return-to.spec.ts`    | only paths on this site are returned to                                                                                                                                                                         |
 
 ## Production
+
+Fill in `.env.prod` (git-ignored; it lists every setting) and run
+`bun run build && node --env-file=.env.prod server.js`. Or set the variables yourself:
 
 ```sh
 bun run build

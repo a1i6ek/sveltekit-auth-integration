@@ -1,20 +1,18 @@
-import { cartCount, readCart } from '#lib/server/cart.ts';
+import { displayName, type CurrentUser } from '#lib/auth.ts';
+import { rolesOf, scopesOf } from '#lib/server/auth/access.ts';
 import { isAdmin } from '#lib/server/auth/guards.ts';
+import { cartCount, readCart } from '#lib/server/cart.ts';
 import type { LayoutServerLoad } from './$types';
 
 export const load: LayoutServerLoad = ({ locals, cookies }) => {
 	const session = locals.session;
-	return {
-		user: session && {
-			sub: session.user.sub,
-			name:
-				session.user.name ||
-				session.user.preferred_username ||
-				session.user.email ||
-				session.user.phone_number ||
-				'Customer',
-			isAdmin: isAdmin(session)
-		},
-		cartCount: cartCount(readCart(cookies))
+	const user: CurrentUser | null = session && {
+		sub: session.user.sub,
+		name: displayName(session.user),
+		email: session.user.email,
+		scopes: scopesOf(session),
+		roles: rolesOf(session),
+		isAdmin: isAdmin(session)
 	};
+	return { user, cartCount: cartCount(readCart(cookies)) };
 };
