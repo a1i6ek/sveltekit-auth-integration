@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import * as jose from 'jose';
-import { hasRole, hasScope, rolesOf, scopesOf, tokenStatus } from './access.ts';
-import { requireRole, requireScope } from './guards.ts';
+import {
+	globalRolesOf,
+	hasGlobalRole,
+	hasRole,
+	hasScope,
+	rolesOf,
+	scopesOf,
+	tokenStatus
+} from './access.ts';
+import { requireGlobalRole, requireRole, requireScope } from './guards.ts';
 import type { Session } from './session.ts';
 
 /** An unsigned JWT: these helpers only read a token this app took from the token endpoint. */
@@ -66,6 +74,17 @@ describe('scopes and roles', () => {
 		expect(hasRole(s, 'store-admin')).toBe(false);
 	});
 
+	it('keeps global roles apart from the application roles', () => {
+		const s = session({ roles: ['admin'], global_roles: ['staff', 7, ''] });
+		expect(globalRolesOf(s)).toEqual(['staff']);
+		expect(hasGlobalRole(s, 'staff')).toBe(true);
+		expect(hasGlobalRole(s, 'admin')).toBe(false); // an application's admin is not a global one
+		expect(hasRole(s, 'staff')).toBe(false);
+		expect(
+			globalRolesOf(session('opaque', { user: { sub: 'ada', global_roles: ['staff'] } }))
+		).toEqual(['staff']);
+	});
+
 	it('gives nobody anything without a session', () => {
 		expect(scopesOf(null)).toEqual([]);
 		expect(hasScope(null, 'openid')).toBe(false);
@@ -84,6 +103,7 @@ describe('requireScope and requireRole', () => {
 	it('answer 403 when it does not', () => {
 		expect(status(() => requireScope(event(s), 'store.write'))).toBe(403);
 		expect(status(() => requireRole(event(s), 'store-admin'))).toBe(403);
+		expect(status(() => requireGlobalRole(event(s), 'support'))).toBe(403);
 	});
 
 	it('send someone signed out to sign in, coming back here', () => {

@@ -6,6 +6,7 @@ const user: CurrentUser = {
 	name: 'Ada Lovelace',
 	scopes: ['openid', 'store.read', 'store.write'],
 	roles: ['support'],
+	globalRoles: ['staff'],
 	isAdmin: false
 };
 
@@ -37,6 +38,9 @@ describe('can', () => {
 		expect(can(user, { scope: ['store.read', 'admin'] })).toBe(false);
 		expect(can(user, { role: ['store-admin', 'support'] })).toBe(true);
 		expect(can(user, { scope: 'store.read', role: 'store-admin' })).toBe(false);
+		expect(can(user, { globalRole: 'staff' })).toBe(true);
+		expect(can(user, { role: 'staff' })).toBe(false); // a global role is not this app's
+		expect(can(user, { role: 'support', globalRole: ['staff', 'auditor'] })).toBe(true);
 	});
 
 	it('is false for someone signed out', () => {

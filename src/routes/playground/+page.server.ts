@@ -15,6 +15,20 @@ const EXAMPLES = [
 	{ path: '/api/examples/read', what: 'An annotation: @Authorize.Read needs store.read' },
 	{ path: '/api/examples/write', what: 'In code: AuthUtils.requireScopes("store.write")' },
 	{ path: '/api/examples/admin', what: 'A role from the token: the admin role, else 403' },
+	{ path: '/api/examples/support', what: 'A role by name: @Authorize.Role("support")' },
+	{ path: '/api/examples/staff', what: 'A global role: @Authorize.GlobalRole("staff")' },
+	{
+		path: '/api/examples/roles',
+		what: 'Your roles in the token beside the ones the identity server says you hold now'
+	},
+	{
+		path: '/api/examples/admin-now',
+		what: 'The admin role in the token and still held now (asks the Admin API as admin-cli)'
+	},
+	{
+		path: '/api/examples/admin-api/me',
+		what: 'Your own record, read through the Admin API as admin-cli'
+	},
 	{
 		path: '/api/examples/check?scope=store.write&role=store-admin',
 		what: 'Asks instead of refusing'

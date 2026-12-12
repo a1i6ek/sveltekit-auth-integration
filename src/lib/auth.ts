@@ -14,7 +14,10 @@ export interface CurrentUser {
 	name: string;
 	email?: string;
 	scopes: string[];
+	/** This application's roles. */
 	roles: string[];
+	/** Global roles, the same everywhere; never mixed with `roles`. */
+	globalRoles: string[];
 	isAdmin: boolean;
 }
 
@@ -53,19 +56,22 @@ export function initials(name: string): string {
 }
 
 /**
- * Whether the user may do something: every scope given, and one of the roles given.
+ * Whether the user may do something: every scope given, one of the roles given, and one of the
+ * global roles given.
  * `can(user, {})` is just "signed in".
  */
 export function can(
 	user: CurrentUser | null | undefined,
-	need: { scope?: string | string[]; role?: string | string[] }
+	need: { scope?: string | string[]; role?: string | string[]; globalRole?: string | string[] }
 ): user is CurrentUser {
 	if (!user) return false;
 	const scopes = [need.scope ?? []].flat();
 	const roles = [need.role ?? []].flat();
+	const globalRoles = [need.globalRole ?? []].flat();
 	return (
 		scopes.every((scope) => user.scopes.includes(scope)) &&
-		(roles.length === 0 || roles.some((role) => user.roles.includes(role)))
+		(roles.length === 0 || roles.some((role) => user.roles.includes(role))) &&
+		(globalRoles.length === 0 || globalRoles.some((role) => user.globalRoles.includes(role)))
 	);
 }
 

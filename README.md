@@ -112,6 +112,7 @@ In components (`$lib/auth.ts`, browser-safe; the user is `data.user` from the ro
 
 ```svelte
 {#if can(data.user, { scope: 'store.write', role: 'store-admin' })}…{/if}
+{#if can(data.user, { globalRole: 'staff' })}…{/if}
 <a href={loginHref(page.url)}>Sign in</a>
 {displayName(claims)}
 {initials(data.user.name)}

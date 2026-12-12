@@ -1,6 +1,6 @@
 import { error, redirect, type RequestEvent } from '@sveltejs/kit';
 import { ADMIN_ROLE } from '$app/env/private';
-import { hasRole, hasScope } from './access.ts';
+import { hasGlobalRole, hasRole, hasScope } from './access.ts';
 import { loginPath } from './return-to.ts';
 import { destroySession, type Session } from './session.ts';
 import { decodeJwt } from './tokens.ts';
@@ -43,6 +43,17 @@ export function requireRole(
 ): Session {
 	const session = requireSession(event);
 	if (!hasRole(session, ...roles)) error(403, `This needs the ${roles.join(' or ')} role.`);
+	return session;
+}
+
+/** The session if it holds one of the global roles: sign in first without a session, 403 without. */
+export function requireGlobalRole(
+	event: Pick<RequestEvent, 'locals' | 'url'>,
+	...roles: string[]
+): Session {
+	const session = requireSession(event);
+	if (!hasGlobalRole(session, ...roles))
+		error(403, `This needs the global ${roles.join(' or ')} role.`);
 	return session;
 }
 

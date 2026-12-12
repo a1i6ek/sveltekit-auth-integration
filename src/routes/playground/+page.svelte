@@ -28,6 +28,11 @@
 			{#each data.user?.roles ?? [] as role (role)}<code>{role}</code>
 			{:else}<span class="muted">none</span>{/each}
 		</dd>
+		<dt>Global roles</dt>
+		<dd>
+			{#each data.user?.globalRoles ?? [] as role (role)}<code>{role}</code>
+			{:else}<span class="muted">none</span>{/each}
+		</dd>
 		<dt>Access token</dt>
 		<dd>
 			{timeLeft(data.token.accessSecondsLeft)} left, refreshed {data.token.refreshCount}
