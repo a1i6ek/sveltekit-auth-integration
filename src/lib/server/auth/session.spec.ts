@@ -140,6 +140,23 @@ describe('accessToken', () => {
 		expect(await readSession(cookies)).toBeNull();
 	});
 
+	it.each([
+		['the network is down', new TypeError('fetch failed')],
+		['the identity server fails', new OAuthError(503, 'temporarily_unavailable')]
+	])('keeps the session when %s, for the next try', async (_, failure) => {
+		const { cookies } = fakeCookies();
+		const session = await createSession(cookies, tokens(), person());
+		refresh.mockImplementationOnce(() => Promise.reject(failure));
+		await expect(accessToken(session, true)).rejects.toBe(failure);
+		expect((await readSession(cookies))?.refreshToken).toBe('refresh-1');
+
+		refresh.mockResolvedValueOnce({
+			tokens: tokens({ access_token: 'access-2', refresh_token: 'refresh-2' }),
+			claims: undefined
+		});
+		expect(await accessToken(session, true)).toBe('access-2');
+	});
+
 	it('ends the session when a refreshed ID token names someone else', async () => {
 		const { cookies } = fakeCookies();
 		const session = await createSession(cookies, tokens(), person('ada'));

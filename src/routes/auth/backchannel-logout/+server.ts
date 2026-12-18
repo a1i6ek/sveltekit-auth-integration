@@ -8,9 +8,9 @@ const headers = { 'cache-control': 'no-store' };
  * OpenID Connect Back-Channel Logout: the identity server posts a logout token here, server to
  * server, when a session ends there. 400 for a token we refuse (not retried), 200 otherwise.
  *
- * In a production build SvelteKit's CSRF check refuses form posts without a matching Origin
- * (which a server-to-server post never has): there, put this path behind a proxy rule or a
- * separate listener. `vite dev` does not check.
+ * SvelteKit's CSRF check refuses form posts without a matching Origin, which a server-to-server
+ * post never has: server.js gives this path alone the app's own origin when none is sent. The
+ * token is the only credential here; no cookie is read.
  */
 export const POST: RequestHandler = async ({ request }) => {
 	const form = await request.formData().catch(() => null);
