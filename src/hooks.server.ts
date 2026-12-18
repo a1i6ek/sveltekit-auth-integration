@@ -6,6 +6,6 @@ export const handle: Handle = async ({ event, resolve }) => {
 	event.locals.session = await readSession(event.cookies);
 
 	const response = await resolve(event);
-	securityHeaders(response.headers, event.locals.session !== null);
+	securityHeaders(response.headers, event.locals.session !== null, event.url.protocol === 'https:');
 	return response;
 };

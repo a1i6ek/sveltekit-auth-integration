@@ -134,7 +134,8 @@ async function refresh(session: Session) {
 		if (claims) {
 			// openid-client checked the new ID token; it must still be the same person.
 			if (claims.sub !== session.user.sub) {
-				throw new Error('the refreshed ID token is for someone else');
+				await appStorage().raw.delete(sessionKey(session.key));
+				throw new SessionExpired('the refreshed ID token is for someone else');
 			}
 			session.user = { ...claims, sid: claims.sid ?? session.user.sid };
 			session.idToken = tokens.id_token;
@@ -147,8 +148,13 @@ async function refresh(session: Session) {
 		session.refreshCount++;
 		await save(session);
 	} catch (error) {
+		// Only the identity server's refusal ends the session. A network failure or a 5xx keeps
+		// it: the refresh token may still be good (and, if the server did rotate it, its reuse
+		// grace answers the retry with the same successor).
+		if (error instanceof SessionExpired) throw error;
+		if (!(error instanceof OAuthError) || error.status >= 500) throw error;
 		await appStorage().raw.delete(sessionKey(session.key));
-		if (error instanceof OAuthError && error.error === 'invalid_grant') {
+		if (error.error === 'invalid_grant') {
 			throw new SessionExpired(
 				error.description === 'the account is blocked'
 					? 'your account has been blocked'
