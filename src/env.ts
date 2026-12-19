@@ -12,6 +12,10 @@ export const variables = defineEnvVars({
 		description: 'The identity server: its issuer, the sign-in app address',
 		schema: optional('http://localhost:5173')
 	},
+	ACCOUNT_URL: {
+		description: "Where people manage their own account: the identity server's account app",
+		schema: optional('http://localhost:5174')
+	},
 	CLIENT_ID: {
 		description: 'The client ID of the "web" application registered in the admin panel',
 		schema: required('CLIENT_ID')
@@ -24,7 +28,7 @@ export const variables = defineEnvVars({
 		description: "This app's own address; the callback is APP_URL/auth/callback",
 		schema: optional('http://localhost:5180')
 	},
-	STORE_API_URL: { description: 'The store API', schema: optional('http://localhost:8081') },
+	STORE_API_URL: { description: 'The store API', schema: optional('http://localhost:8088') },
 	STORE_API_RESOURCE: {
 		description: "The store API's identifier (RFC 8707 resource)",
 		schema: optional('http://localhost:8081')
