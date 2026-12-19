@@ -14,7 +14,7 @@ export const variables = defineEnvVars({
 	},
 	ACCOUNT_URL: {
 		description: "Where people manage their own account: the identity server's account app",
-		schema: optional('http://localhost:5176')
+		schema: optional('http://localhost:5174')
 	},
 	CLIENT_ID: {
 		description: 'The client ID of the "web" application registered in the admin panel',
