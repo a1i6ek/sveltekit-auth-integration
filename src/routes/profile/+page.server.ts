@@ -1,5 +1,5 @@
 import { fail } from '@sveltejs/kit';
-import { ISSUER } from '$app/env/private';
+import { ACCOUNT_URL } from '$app/env/private';
 import { OAuthError, userinfo } from '#lib/server/auth/client.ts';
 import { requireSession } from '#lib/server/auth/guards.ts';
 import { accessToken, sessionsOf, SessionExpired } from '#lib/server/auth/session.ts';
@@ -27,7 +27,7 @@ export const load: PageServerLoad = async (event) => {
 		identity: session.user,
 		userinfo: info,
 		profile,
-		accountUrl: `${ISSUER}/`,
+		accountUrl: `${ACCOUNT_URL}/`,
 		tokens: {
 			scope: session.scope,
 			accessHeader: decodeHeader(session.accessToken),

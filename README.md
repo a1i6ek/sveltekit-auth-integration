@@ -13,7 +13,7 @@ checked with [`jose`](https://github.com/panva/jose) by the same author. This ap
 what a library cannot decide: where sessions live, which cookies, where to return.
 
 ```text
-Browser ──cookie──▶ this app (5180) ──Bearer at+jwt──▶ store API (8081)
+Browser ──cookie──▶ this app (5180) ──Bearer at+jwt──▶ store API (8088)
                       │  authorize + PKCE, code, refresh, revoke, userinfo, logout
                       ▼
                     identity server (5173) ──back-channel logout──▶ /auth/backchannel-logout
@@ -151,7 +151,7 @@ Fill in `.env.prod` (git-ignored; it lists every setting) and run
 ```sh
 bun run build
 NODE_ENV=production PORT=3000 ORIGIN=https://shop.example.com \
-  ISSUER=https://id.example.com CLIENT_ID=… CLIENT_SECRET=… \
+  ISSUER=https://auth.example.com ACCOUNT_URL=https://my.example.com CLIENT_ID=… CLIENT_SECRET=… \
   STORE_API_URL=https://api.example.com STORE_API_RESOURCE=https://api.example.com \
   REDIS_URL=redis://… SESSION_SECRET="$(openssl rand -base64 48)" \
   node server.js
